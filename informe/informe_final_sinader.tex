@@ -1,0 +1,306 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[spanish,es-tabla]{babel}
+\usepackage{amsmath}
+\usepackage{amsfonts}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{geometry}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{hyperref}
+\usepackage{color}
+
+% Configuración de márgenes
+\geometry{top=2.5cm, bottom=2.5cm, left=3.0cm, right=3.0cm}
+
+% Estilo de enlaces
+\definecolor{navyblue}{rgb}{0.0, 0.0, 0.5}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=navyblue,
+    citecolor=navyblue,
+    urlcolor=navyblue
+}
+
+\begin{document}
+
+% --- PORTADA ---
+\begin{titlepage}
+    \centering
+    \vspace*{1cm}
+    \includegraphics[width=6.5cm]{logo-ucm-fdc7556e-fa16-4e78-a558-69dfbde3d0d2.png} \\
+    \vspace{0.6cm}
+    {\large Facultad de Ciencias Básicas} \\
+    \vspace{1.2cm}
+    {\LARGE\bfseries MINERÍA DE DATOS APLICADA A LA GESTIÓN DE RESIDUOS MUNICIPALES EN CHILE} \\
+    \vspace{0.8cm}
+    {\large\bfseries Clasificación y Predicción del Destino de Residuos Municipales No Peligrosos en el Sistema SINADER (2020-2024)} \\
+    \vspace{2.0cm}
+    {\large\bfseries Integrantes:} \\
+    {\large Benjamín Saez, Cesar Sandoval y Osvaldo González} \\
+    \vspace{0.8cm}
+    {\large\bfseries Profesor:} \\
+    {\large Rodrigo Rivera} \\
+    \vspace{1.8cm}
+    {\large Curso: Data Mining} \\
+    {\large Talca, Chile} \\
+    {\large Julio 2026} \\
+\end{titlepage}
+
+\newpage
+\tableofcontents
+\newpage
+
+% --- RESUMEN ---
+\begin{abstract}
+En este informe se presenta el desarrollo de un proceso sistemático de Minería de Datos para clasificar y predecir el destino final (Valorización vs. Eliminación) de las declaraciones anuales de residuos municipales no peligrosos en Chile registradas en el Sistema Nacional de Declaración de Residuos (SINADER) entre los años 2020 y 2024. La investigación se encuadra en los lineamientos metodológicos del proceso KDD y la metodología CRISP-DM. Tras un proceso de extracción, transformación y limpieza (ETL) que resolvió la inconsistencia de granularidad temporal del año 2024 y estandarizó las inconsistencias ortográficas de las regiones del país, se consolidó un dataset anual de 6,929 observaciones. Se comparó el desempeño de dos modelos supervisados optimizados por GridSearchCV y validación cruzada de 5 folds: Árbol de Decisión y Regresión Logística. El Árbol de Decisión obtuvo el mejor rendimiento con un Accuracy de 96.3\% y un AUC-ROC de 0.9791 en prueba, demostrando que el tipo de residuo (código LER) es el predictor dominante (89.72\% de importancia). Por su parte, la Regresión Logística reveló que el volumen en toneladas actúa como un fuerte factor restrictivo hacia la eliminación (coeficiente de -12.02). Los hallazgos aportan evidencia concreta para el diseño de políticas públicas ambientales descentralizadas en Chile.
+\end{abstract}
+
+\vspace{1cm}
+\noindent\textbf{Palabras clave:} Minería de datos, CRISP-DM, gestión de residuos, clasificación supervisada, Ley REP, sostenibilidad urbana.
+
+\newpage
+
+% --- INTRODUCCIÓN ---
+\section{Introducción y Justificación Teórica}
+El crecimiento acelerado de las ciudades y la gran cantidad de basura doméstica y municipal que se produce diariamente constituyen uno de los mayores problemas ambientales, económicos y sociales de nuestra época (Rodríguez Gómez, 2023, p. 20). En Chile, esta situación motivó la creación de la \textbf{Ley N° 20.920} (2016), conocida como la Ley REP (Responsabilidad Extendida del Productor). Esta ley busca obligar a las empresas a reciclar y encarga a las municipalidades la tarea de coordinar el reciclaje en sus territorios, convirtiéndolas en actores indispensables para el cuidado ambiental (Wielandt y Vatter, 2020, p. 3).
+
+Sin embargo, a pesar de los esfuerzos legales, la realidad es que la mayor parte de la basura municipal e industrial de Chile termina enterrada en rellenos sanitarios o vertederos públicos, desaprovechando materiales valiosos que podrían reciclarse o convertirse en abono (Wielandt y Vatter, 2020, p. 3). Para solucionar este problema, resulta muy útil aplicar la minería de datos (técnicas para encontrar patrones en grandes volúmenes de información) sobre las bases de datos del Ministerio del Medio Ambiente, como el sistema digital SINADER, permitiendo entender por qué la basura termina en vertederos y cómo podemos evitarlo.
+
+La cantidad y variedad de datos generados en las ciudades modernas son tan grandes que resulta imposible analizarlos a mano (Rodríguez Gómez, 2023, p. 20). Por ello, se utilizan procesos de análisis estructurados como la metodología CRISP-DM o KDD, que guían al analista paso a paso para limpiar la información y entrenar modelos inteligentes que ayuden a los municipios a tomar mejores decisiones. Asimismo, la minería de datos ha demostrado ser muy valiosa en la administración pública para identificar problemas y factores de riesgo mediante una limpieza ordenada de errores, datos faltantes y valores inusuales (Reyes-Nava et al., 2017). Este estudio aplica estas herramientas sobre la base de SINADER (2020-2024) para predecir de forma automática si los residuos municipales terminarán siendo reciclados o simplemente eliminados.
+
+\newpage
+
+\section{Formulación del Problema y Objetivos}
+Para guiar el proceso KDD, se definieron las siguientes preguntas de investigación y objetivos:
+
+\subsection{Preguntas de Investigación}
+\begin{enumerate}
+    \item \textbf{Pregunta 1:} ¿Es posible clasificar y predecir de manera precisa si una declaración anual de residuos municipales no peligrosos en Chile será destinada a la \textit{Valorización} o a la \textit{Eliminación} utilizando clasificadores supervisados?
+    \item \textbf{Pregunta 2:} ¿Cuáles son las variables (geográficas, tipo de residuo, cantidad o tipo de declaración) que presentan el mayor poder predictivo e influencia en la determinación del destino del residuo?
+\end{enumerate}
+
+\subsection{Objetivos del Proyecto}
+\begin{itemize}
+    \item \textbf{Objetivo General:} Desarrollar un modelo de minería de datos capaz de clasificar y predecir el destino final (Valorización vs. Eliminación) de los residuos municipales declarados en Chile entre 2020 y 2024.
+    \item \textbf{Objetivos Específicos:}
+    \begin{enumerate}
+        \item Realizar un proceso de ETL que homogenice la granularidad de los datos, resolviendo la inconsistencia temporal del año 2024.
+        \item Ejecutar un Análisis Exploratorio de Datos (EDA) que identifique patrones, outliers, desbalances de clases y distribuciones geográficas.
+        \item Implementar, optimizar mediante validación cruzada y evaluar el rendimiento de dos algoritmos supervisados de clasificación: Árbol de Decisión y Regresión Logística.
+        \item Analizar e interpretar críticamente la importancia de variables y coeficientes para extraer recomendaciones aplicables al diseño de políticas públicas ambientales nacionales.
+    \end{enumerate}
+\end{itemize}
+
+\newpage
+
+% --- ETL ---
+\section{Proceso de ETL (Extracción, Transformación y Limpieza de Datos)}
+La preparación y limpieza de la información es la etapa más importante de cualquier proyecto de minería de datos, ya que evita que los modelos cometan errores debido a datos incorrectos o ruidosos (Reyes-Nava et al., 2017). En esta fase se realizaron los siguientes pasos:
+
+\subsection{Normalización de Columnas y Limpieza de Toneladas}
+El conjunto de datos original contenía 20 columnas y presentaba textos distorsionados debido a problemas de codificación de caracteres heredados de los archivos originales (por ejemplo, el año aparecía escrito como \texttt{ao}). Se renombraron todas las columnas para que coincidieran con el diccionario de variables oficial. 
+
+La columna de \texttt{cantidad\_toneladas} se importaba originalmente como texto debido al uso de comas decimales en lugar de puntos y a la presencia de anotaciones textuales. Se desarrolló un limpiador automático que corrigió las comas a puntos decimales, eliminó los textos y convirtió los valores a formato numérico de punto flotante (\texttt{float64}), asignando un valor de cero a aquellos registros que estaban corruptos y eran irrecuperables. Además, para evitar que las variables numéricas con números muy grandes dominaran erróneamente sobre el resto de variables del modelo, los datos de toneladas se sometieron a una normalización estadística (Z-score) mediante la herramienta \texttt{StandardScaler}, la cual ajusta la escala restando la media y dividiendo por la desviación estándar. Este proceso de escalado de características numéricas en la etapa de preprocesamiento es fundamental para asegurar la convergencia y equidad de peso entre las variables predictoras (González Fernández, 2024, p. 40; Facuy Delgado et al., 2025, p. 11).
+
+\subsection{Estandarización Geográfica y de Target}
+Se unificaron los nombres de las 16 regiones de Chile, los cuales presentaban abreviaciones e inconsistencias ortográficas severas (por ejemplo, unificando variantes de Biobío, Araucanía, Aysén, O'Higgins y Los Ríos a sus nombres institucionales oficiales).
+Asimismo, se limpiaron los caracteres de la variable target \texttt{tratamiento\_categoria} para corregir los nombres del destino final (\texttt{Valorización} y \texttt{Eliminación}).
+
+\subsection{Resolución de la Inconsistencia Temporal (Agregación Anual de 2024)}
+Se detectó una inconsistencia metodológica crítica en la granularidad: los años 2020-2023 reportaban declaraciones consolidadas de forma anual, mientras que 2024 poseía registros detallados mes a mes, resultando en un volumen sobredimensionado de 13,246 observaciones para este último periodo.
+Para evitar un sesgo en las escalas del volumen de registros y en la magnitud física de las toneladas, se separó el año 2024 y se agrupó por establecimiento (\texttt{id\_vu}), comuna, región, tipo de residuo (\texttt{ler\_codigo}) y tratamiento, \textbf{sumando las toneladas generadas mensualmente}. Esto condensó el año 2024 a \textbf{1,694 registros anuales}, los cuales se concatenaron con el resto del dataset histórico para conformar un conjunto unificado homogéneo de \textbf{6,929 observaciones anuales} (consistente en volumen de 2020 a 2024).
+
+\newpage
+
+% --- EDA ---
+\section{Análisis Exploratorio de Datos (EDA)}
+El análisis exploratorio de datos consiste en revisar visual y estadísticamente la información para entender cómo se comportan las variables antes de entrenar los modelos.
+
+\subsection{Análisis del Target y Desbalance de Clases}
+Para entrenar un modelo que aprenda a predecir la variable de destino final del residuo (nuestra variable objetivo), seleccionamos únicamente los registros que tuvieran un destino explícito: \textit{Valorización} (reciclaje, compostaje) o \textit{Eliminación} (rellenos sanitarios). Como se observa en la distribución porcentual ilustrada en el gráfico circular de la Figura 1, obtuvimos una distribución sumamente equilibrada en el país:
+\begin{itemize}
+    \item \textbf{Valorización (Clase 1):} 52.8\% (2,187 declaraciones municipales anuales).
+    \item \textbf{Eliminación (Clase 0):} 47.2\% (1,957 declaraciones municipales anuales).
+\end{itemize}
+
+En minería de datos, cuando una clase es mucho más frecuente que otra, los algoritmos tienden a ignorar a la clase minoritaria. Para resolver este problema, la literatura recomienda usar técnicas de balanceo sintético como SMOTE, que crea ejemplos falsos de la clase minoritaria combinando datos reales vecinos (Torres-Vásquez et al., 2019). Sin embargo, dado que nuestros datos de SINADER ya están perfectamente equilibrados por naturaleza, decidimos no aplicar SMOTE ni ningún otro método de balanceo artificial. Esto es muy ventajoso, pues entrenamos los modelos utilizando únicamente datos reales declarados por los municipios, reduciendo costos de cómputo y evitando añadir ruido artificial al proceso.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.65\textwidth]{../figuras/eda_desbalance_clases_pie.png}
+    \caption{Distribución porcentual de las clases de la variable objetivo (Valorización vs. Eliminación).}
+\end{figure}
+
+\subsection{Comportamiento de Toneladas y Outliers}
+El análisis de la cantidad de residuos reveló que los municipios generan volúmenes sumamente dispares, con un promedio de 6,188 toneladas anuales, pero con extremos gigantescos de hasta 396,331 toneladas y una altísima variabilidad (desviación estándar de 21,761 toneladas). Al aplicar una técnica estadística estándar basada en cuartiles (método IQR), se detectó que el 17.65\% de los registros superan el umbral habitual de 4,825 toneladas anuales, considerándose desde el punto de vista estadístico como valores atípicos (outliers). 
+
+En muchos proyectos de análisis, los valores atípicos se eliminan para limpiar los datos. Sin embargo, en la gestión municipal, descartar este 17.65\% significaría eliminar del estudio a las comunas más grandes del país (como Santiago, Maipú o Puente Alto), que son precisamente las que generan la mayor cantidad de basura y donde el problema es más grave. Su eliminación habría provocado un grave sesgo de selección, limitando la utilidad del modelo. Por este motivo, decidimos no borrar estos registros. En su lugar, para mitigar su impacto numérico extremo sobre los modelos matemáticos, mantuvimos los datos completos y aplicamos la estandarización estadística Z-score (escalamiento StandardScaler), lo que permite que el modelo aprenda de las comunas grandes sin que sus enormes cifras desestabilicen los cálculos (Facuy Delgado et al., 2025, p. 11).
+
+\subsection{Distribución Geográfica Multivariada de Residuos}
+Para entender cómo se distribuye la basura a lo largo del territorio, graficamos las coordenadas geográficas (latitud y longitud) de las 4,122 declaraciones válidas en Chile. Como se ilustra en el mapa de dispersión de la Figura 2, el color de cada punto representa el destino del residuo (verde para valorización y rojo para eliminación) y el tamaño del punto indica el volumen de toneladas.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.45\textwidth]{../figuras/eda_geo_multivariado.png}
+    \caption{Mapa de dispersión geográfico multivariado de declaraciones en Chile (Latitud, Longitud, Destino y Volumen de Residuos).}
+\end{figure}
+
+Al interpretar el gráfico de la Figura 2, se observa claramente que las iniciativas de valorización y reciclaje (puntos verdes) están altamente concentradas en la zona central de Chile, donde hay mayor población y conectividad. En contraste, las zonas extremas (norte y sur) muestran una presencia casi exclusiva de puntos rojos de eliminación. Esto revela visualmente una gran desigualdad en la distribución de la infraestructura de reciclaje en el país, lo que dificulta que las regiones más alejadas puedan cumplir con las metas ambientales de la Ley REP (Wielandt y Vatter, 2020, p. 3).
+
+\newpage
+
+% --- METODOLOGÍA ---
+\section{Metodología de Minería de Datos y Modelado}
+
+\subsection{Preparación de Datos y Control de Dimensionalidad}
+Los modelos de inteligencia artificial no comprenden palabras directamente, por lo que es necesario traducir las variables de texto a números estructurados para permitir que los algoritmos procesen la información (Sailasya y Aruna Kumari, 2021). La variable \texttt{comuna} tiene unas 345 comunas diferentes y la variable \texttt{ler\_codigo} (código del tipo de residuo) tiene alrededor de 100 categorías. Si usáramos la técnica habitual llamada \textit{One-Hot Encoding} (que crea una columna de sí/no por cada texto diferente), habríamos agregado más de 450 columnas al modelo. Esto causaría un problema llamado "la maldición de la dimensionalidad", donde el exceso de columnas confunde al algoritmo y provoca que memorice los datos en lugar de aprender patrones reales (sobreajuste), un riesgo documentado por Reyes-Nava et al. (2017).
+
+Para evitar esto, aplicamos la técnica \textbf{Label Encoding} (asignar un número secuencial único: Comuna 1, Comuna 2, etc.) a las variables de alta variedad: \texttt{comuna} y \texttt{ler\_codigo}. Esta codificación de variables categóricas permite mantener una estructura de datos compacta y adecuada para el entrenamiento de los algoritmos (Sailasya y Aruna Kumari, 2021). En cambio, usamos \textit{One-Hot Encoding} únicamente para las variables con pocas categorías: \texttt{region} (16 categorías) y \texttt{tipo\_declaracion} (2 categorías). De este modo, mantuvimos el modelo con solo 22 columnas predictoras, facilitando un entrenamiento rápido y robusto.
+
+\subsection{Partición de Datos y Escalamiento}
+El conjunto de datos se dividió en dos partes de forma balanceada: un grupo de \textbf{Entrenamiento} (80\%, 3,315 declaraciones) para que los modelos aprendan, y un grupo de \textbf{Prueba} (20\%, 829 declaraciones) que se mantiene oculto y sirve para evaluar qué tan bien predice el modelo con datos nuevos (Sailasya y Aruna Kumari, 2021; González Fernández, 2024, p. 39). Esta división del 80/20 es una proporción estándar en minería de datos que provee suficientes datos para el ajuste del modelo y un subconjunto suficiente para su prueba independiente (Sailasya y Aruna Kumari, 2021).
+
+Para evitar la "fuga de información" (\textit{data leakage}), que ocurre cuando el modelo ve indirectamente datos de prueba durante su entrenamiento y obtiene una precisión falsamente alta, el escalador de toneladas (\texttt{StandardScaler}) se entrenó exclusivamente con los datos de entrenamiento, y luego se aplicó su fórmula de transformación a los datos de prueba (González Fernández, 2024, p. 40; Facuy Delgado et al., 2025, p. 11).
+
+\newpage
+
+\subsection{Ajuste de Hiperparámetros con Validación Cruzada (CV)}
+Entrenamos y comparamos dos tipos de modelos supervisados (algoritmos predictivos) de clasificación: un \textbf{Árbol de Decisión} y una \textbf{Regresión Logística}, los cuales representan familias de algoritmos ampliamente estudiadas y de alto rendimiento en problemas supervisados (González Fernández, 2024, p. 41). Para encontrar la mejor configuración de cada modelo (sus "perillas de ajuste" o hiperparámetros), realizamos una búsqueda automática por grilla (\texttt{GridSearchCV}) combinada con \textbf{Validación Cruzada de 5 partes (folds)}. Este método divide el conjunto de entrenamiento en 5 grupos iguales, entrena el modelo con 4 y lo evalúa con la parte restante, repitiendo el proceso 5 veces de forma rotativa para garantizar que el rendimiento medido sea representativo y no producto del azar (Rodríguez Gómez, 2023, p. 29):
+\begin{itemize}
+    \item \textbf{Árbol de Decisión:} Parámetros óptimos seleccionados: \texttt{\{'criterion': 'gini', 'max\_depth': 12, 'min\_samples\_leaf': 10, 'min\_samples\_split': 2\}}. F1 CV Train: \textbf{96.28\%}.
+    \item \textbf{Regresión Logística:} Parámetros óptimos seleccionados: \texttt{\{'C': 10.0, 'solver': 'liblinear'\}}. F1 CV Train: \textbf{93.62\%}.
+\end{itemize}
+
+% --- EVALUACIÓN ---
+\section{Evaluación y Validación de Modelos}
+La evaluación consiste en probar el desempeño real de los modelos entrenados utilizando el grupo de datos de Prueba (Test) que no fue mostrado durante el entrenamiento.
+
+\subsection{Comparativa de Rendimiento}
+Para evaluar la calidad de las predicciones, medimos cuatro métricas básicas: el \textbf{Accuracy} (exactitud general), la \textbf{Precision} (precisión por clase), el \textbf{Recall} (exhaustividad o sensibilidad) y el \textbf{F1-Score} (la media armónica que balancea precisión y recall). Estas métricas constituyen los indicadores estándar para evaluar la calidad predictiva en problemas de clasificación de datos supervisados (Canedo, 2026, p. 7; González Fernández, 2024, p. 43). La Tabla 1 detalla los resultados obtenidos por ambos modelos:
+
+\begin{table}[H]
+\centering
+\caption{Métricas comparativas de clasificación en el conjunto de prueba (Test).}
+\vspace{0.2cm}
+\begin{tabular}{c c c c c}
+\toprule
+\textbf{Modelo / Métrica} & \textbf{Accuracy} & \textbf{Precision (Macro)} & \textbf{Recall (Macro)} & \textbf{F1-Score (Macro)} \\
+\midrule
+\textbf{Árbol de Decisión} & \textbf{96.3\%} & \textbf{96.2\%} & \textbf{96.3\%} & \textbf{96.3\%} \\
+\textbf{Regresión Logística} & 92.9\% & 93.1\% & 92.7\% & 92.8\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Al revisar la Tabla 1, se aprecia que el modelo de Árbol de Decisión superó consistentemente a la Regresión Logística en todas las métricas evaluadas, logrando clasificar correctamente el 96.3\% de los registros de prueba.
+
+\subsection{Análisis Discriminativo (ROC y AUC)}
+Para analizar la capacidad de los modelos para distinguir entre la clase de Valorización y de Eliminación sin importar el umbral de decisión elegido, utilizamos la curva ROC y el valor de su Área Bajo la Curva (AUC-ROC), una métrica estadística estándar recomendada para evaluar la robustez y calidad de la clasificación de manera independiente al umbral (Canedo, 2026, p. 7; Rodríguez Gómez, 2023, p. 29; Torres-Vásquez et al., 2019). Un AUC de 1.0 representa una predicción perfecta, mientras que 0.5 equivale a adivinar al azar.
+
+Como se puede observar en la curva ROC de la Figura 3, las curvas graficadas muestran que el Árbol de Decisión obtuvo un desempeño superior con un \textbf{AUC-ROC de 0.9791} frente al \textbf{0.9508} de la Regresión Logística. Ambos modelos demuestran una capacidad discriminativa muy alta, pero el árbol se consolida como la opción más precisa.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.6\textwidth]{../figuras/model_roc_curve.png}
+    \caption{Curvas ROC comparativas evaluadas en el conjunto de prueba.}
+\end{figure}
+
+Por su parte, al interpretar las matrices de confusión presentadas en la Figura 4, podemos cuantificar los aciertos y equivocaciones del conjunto de prueba. En la matriz de la izquierda (Árbol de Decisión), se observa que el modelo clasifica correctamente a 421 casos de Valorización y 377 de Eliminación, cometiendo solo 14 falsos positivos y 17 falsos negativos (total de 31 fallos). En cambio, la matriz de la derecha (Regresión Logística) muestra un total de 59 fallos distribuidos en 42 falsos positivos y 17 falsos negativos. Estos números confirman que el Árbol de Decisión reduce casi a la mitad la tasa de fallos de clasificación en comparación con la regresión.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{../figuras/model_matrices_confusion.png}
+    \caption{Matrices de Confusión comparativas (Árbol de Decisión vs. Regresión Logística).}
+\end{figure}
+
+\subsection{Validación de Sobreajuste (Overfitting)}
+El sobreajuste ocurre cuando el modelo "memoriza" de forma excesiva los datos de entrenamiento y falla al predecir nuevos registros. Comparamos el F1-Score promedio de validación cruzada obtenido durante el entrenamiento con el F1-Score final obtenido en los datos de prueba:
+\begin{itemize}
+    \item F1-Score de Validación (Train CV): \textbf{0.9628}
+    \item F1-Score de Prueba (Test Macro): \textbf{0.9625}
+    \item Diferencia: \textbf{0.0003 (0.03\%)}
+\end{itemize}
+Dado que la diferencia es insignificante (menor al 1\%), se demuestra que el Árbol de Decisión posee una alta estabilidad y es plenamente capaz de generalizar sus predicciones en registros de declaraciones municipales que nunca antes ha visto.
+
+\subsection{Análisis Crítico de Errores}
+El clasificador de árbol de decisión cometió únicamente 31 errores de clasificación en el conjunto de prueba (tasa de fallo de 3.74\%). Para entender por qué falló el modelo, analizamos el comportamiento de los residuos en estas observaciones mal clasificadas. 
+
+Al revisar el tonelaje en las fallas, se descubrió que la mediana de generación de residuos en los registros erróneos es de \textbf{7.9 toneladas}, una cifra muy pequeña en comparación con el promedio general del dataset (6,188 toneladas). Como se ilustra en el gráfico de densidad de la Figura 7, el pico de las observaciones erróneas (curva roja) se cruza directamente en la zona de volumen intermedio y bajo de la población general (curva azul). Esto indica que el modelo clasifica con total facilidad las comunas muy grandes (que siempre van a eliminación) y las comunas muy focalizadas (que siempre van a valorización), pero presenta dificultades en comunas de tamaño medio y pequeño, donde las dinámicas del destino de la basura son más inestables y difíciles de discriminar.
+
+Geográficamente, el 61.3\% de estos errores se concentraron en las regiones Metropolitana (48.4\%) y de La Araucanía (12.9\%). Esto es esperable, ya que al ser regiones con dinámicas de generación complejas, poseen flujos de residuos diversos y una gran cantidad de municipios intermedios que mezclan diferentes sistemas de tratamiento y recolección.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\textwidth]{../figuras/model_errores_distribucion.png}
+    \caption{Comparación de Distribución de Toneladas: Errores (rojo) vs. Población General (azul) en escala logarítmica.}
+\end{figure}
+
+\newpage
+
+% --- INTERPRETACIÓN ---
+\section{Interpretación de Resultados y Políticas Públicas}
+
+\subsection{Interpretación Crítica de Variables}
+La minería de datos debe ser transparente y explicar la lógica interna del negocio en términos comprensibles para los encargados de tomar decisiones públicas (Rodríguez Gómez, 2023, p. 29). 
+\begin{itemize}
+    \item \textbf{Importancia de la composición material (Árbol de Decisión):} Como se muestra en el gráfico de importancia de variables de la Figura 5, la variable de identificación del residuo (\texttt{ler\_enc}) domina la decisión del árbol con un \textbf{89.72\% de importancia}. Esto significa que la naturaleza física del residuo es el factor decisivo para predecir su destino: los materiales puros como metales, papeles y cartones se canalizan con alta probabilidad hacia la valorización, mientras que los residuos mezclados van directamente a vertederos.
+    \item \textbf{Penalización por Escala de Volumen (Regresión Logística):} Como se detalla en el gráfico de coeficientes de la Regresión Logística en la Figura 6, la cantidad en toneladas (\texttt{cantidad\_toneladas}) exhibe un coeficiente negativo extremo de \textbf{-12.02}. Este valor indica que las declaraciones municipales de gran volumen tienen una altísima probabilidad de ser destinadas a Eliminación. Esto evidencia la falta de infraestructura de reciclaje masiva a nivel comunal en Chile, donde los grandes volúmenes sobrepasan la capacidad de recolección segregada y terminan enterrados.
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\textwidth]{../figuras/model_dt_feature_importance.png}
+    \caption{Importancia de variables (Feature Importance) en el modelo de Árbol de Decisión.}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\textwidth]{../figuras/model_lr_coefficients.png}
+    \caption{Coeficientes de mayor magnitud en el modelo de Regresión Logística.}
+\end{figure}
+
+\subsection{Propuestas de Políticas Públicas basadas en Evidencia}
+A partir de la evidencia objetiva entregada por los modelos predictivos, y en concordancia con los desafíos de implementación identificados en la literatura chilena sobre la Ley REP, se formulan las siguientes tres propuestas de políticas públicas:
+
+\begin{enumerate}
+    \item \textbf{Infraestructura Descentralizada en Zonas Extremas (Basada en Coeficientes Geográficos):}
+    Como se observa en el gráfico de la Figura 6, las regiones extremas muestran coeficientes fuertemente negativos hacia la valorización (Magallanes coef = -3.94 y Atacama coef = -3.25). Esto se debe a la gran distancia geográfica que las separa de las plantas recicladoras de la zona central, encareciendo el flete y haciendo económicamente inviable la valorización regional (Wielandt y Vatter, 2020, p. 79). Se propone financiar plantas provinciales de pretratamiento y compactación en los extremos norte y sur del país, junto con la creación de subsidios estatales de flete marítimo o ferroviario para transportar materiales limpios acopiados, integrando efectivamente a las regiones en la economía circular.
+    \item \textbf{Licitaciones y Subsidios para Plantas Municipales de Compostaje (Basada en Coeficiente de Toneladas):}
+    Dado que un mayor volumen de toneladas predice directamente la eliminación del residuo (coeficiente de -12.02), se demuestra que los municipios no poseen herramientas físicas para gestionar toneladas masivas de basura mezclada (Wielandt y Vatter, 2020, p. 76). Se propone establecer alianzas público-privadas obligatorias financiadas por el Estado para construir plantas de compostaje municipal a gran escala y de separación mecánica en las capitales regionales de mayor tamaño. Esto permitirá desviar de manera industrial el residuo orgánico y seco antes de su disposición en vertederos.
+    \item \textbf{Separación Obligatoria Segregada en Origen de Productos Prioritarios (Basada en Importancia del LER):}
+    Dado que el tipo de residuo (\texttt{ler\_enc}) determina el 89.72\% del destino de la basura (Figura 5), es inútil implementar campañas genéricas de educación. Las municipalidades, amparadas en sus atribuciones como gestores locales (Wielandt y Vatter, 2020, p. 77), deben dictar ordenanzas para la separación estricta y recolección selectiva obligatoria (puerta a puerta) de los productos prioritarios de la Ley REP (como plásticos, cartones y vidrios). Al evitar la mezcla inicial en los camiones recolectores, se mantiene la pureza y el valor de reciclaje del material.
+\end{enumerate}
+
+\subsection{Limitaciones y Trabajo Futuro}
+La base gubernamental de SINADER posee limitaciones relacionadas con la veracidad de las autodeclaraciones de cada municipio. Como trabajo futuro, y alineado con los modelos de enverdecimiento e infraestructura urbana (Rodríguez Gómez, 2023, p. 96), se sugiere integrar en futuros análisis el presupuesto municipal real asignado a la gestión ambiental y el catastro georreferenciado de puntos limpios operativos por comuna.
+
+\newpage
+
+% --- CONCLUSIONES ---
+\section{Conclusiones}
+Este estudio permitió demostrar que la minería de datos aplicada sobre bases de datos gubernamentales, como el sistema digital SINADER (2020-2024), constituye una herramienta de alto valor estratégico para predecir de forma confiable el destino final de los residuos municipales no peligrosos en Chile. Al responder a las preguntas de investigación planteadas, se constató que es completamente viable clasificar y anticipar si una declaración anual de residuos tendrá como destino la valorización o la eliminación mediante el uso de algoritmos predictivos supervisados. El modelo de Árbol de Decisión optimizado mostró un rendimiento sobresaliente en el conjunto de prueba, logrando clasificar correctamente el 96.3\% de los casos y exhibiendo una excelente capacidad de separación entre clases, respaldado por un área bajo la curva de 0.9791 (AUC-ROC). Esto valida que los datos ingresados en SINADER poseen suficiente consistencia y calidad estadística para sustentar modelos predictivos automatizados que asistan a los municipios en sus metas ecológicas.
+
+Con respecto a los factores que ejercen la mayor influencia en la determinación del destino del residuo, el estudio reveló que la composición material física (representada por el código LER) es el predictor dominante, concentrando el 89.72\% de la importancia en el modelo de árbol. Esto confirma que el tipo de residuo determina directamente si este fluirá hacia plantas de valorización o si será descartado. No obstante, las variables operacionales y geográficas desempeñan un papel crucial de restricción. El modelo de Regresión Logística devela que la escala física de las toneladas declaradas actúa como un fuerte penalizador negativo (coeficiente de -12.02) hacia la valorización, lo que delata la falta de infraestructura de reciclaje municipal masiva para procesar grandes flujos de basura consolidada en Chile. Esta limitación operativa se suma a una marcada desigualdad geográfica territorial, en la que las comunas de zonas extremas (como Magallanes y Atacama) se ven empujadas de forma casi inevitable a la eliminación debido a la lejanía y los elevados costos de flete para trasladar los materiales limpios hacia las plantas de valorización centralizadas del país.
+
+En definitiva, este trabajo consolida una metodología reproducible y transparente que transforma datos crudos en conocimiento accionable para el cumplimiento de la Ley REP (Wielandt y Vatter, 2020, p. 3). Las predicciones precisas y la identificación de las variables clave permiten fundamentar políticas públicas ambientales descentralizadas, tales como subsidios específicos al transporte de materiales reciclables desde zonas aisladas y el financiamiento de plantas municipales automatizadas de separación y compostaje en las capitales regionales con mayor concentración urbana.
+
+\newpage
+
+% --- BIBLIOGRAFÍA ---
+\section{Bibliografía}
+\begin{enumerate}
+    \item Canedo, M. A. (2026). \textit{Evaluación de Algoritmos de Aprendizaje Automático en Problemas de Clasificación de Datos}. Universidad Privada del Valle, Sucre, Bolivia.
+    \item Facuy Delgado, J. P., Yerovi Ricaurte, E. J., \& Molina Oleas, W. O. (2025). Estimación cuantitativa de residuos electrónicos con técnicas de aprendizaje estadístico: validación de un modelo XGBoost para Guayaquil. \textit{Revista Ingenio Global}, 4(2), 25-51.
+    \item González Fernández, L. (2024). \textit{Comparativa del consumo energético de algoritmos de aprendizaje automático} (Trabajo Fin de Grado). Escuela de Ingeniería de Fuenlabrada, Universidad Rey Juan Carlos, Madrid, España.
+    \item Ley N° 20.920. (2016). \textit{Establece marco para la gestión de residuos, la responsabilidad extendida del productor y fomento al reciclaje}. Diario Oficial de la República de Chile, Santiago, Chile, 17 de mayo de 2016.
+    \item Ministerio del Medio Ambiente (MMA). (2024). \textit{Informe del Estado del Medio Ambiente}. Gobierno de Chile.
+    \item Reyes-Nava, A., Flores-Fuentes, A., Alejo, R., \& Rendón-Lara, E. (2017). Minería de datos aplicada para la identificación de factores de riesgo en alumnos. \textit{Research in Computing Science}, 139, 177-189.
+    \item Sailasya, G., \& Aruna Kumari, G. L. (2021). Analyzing the Performance of Stroke Prediction using ML Classification Algorithms. \textit{International Journal of Advanced Computer Science and Applications}, 12(6), 539-545.
+    \item Rodríguez Gómez, F. (2023). \textit{Minería de datos para la sostenibilidad urbana} (Tesis Doctoral). Departamento de Lenguajes y Ciencias de la Computación, Escuela Técnica Superior de Ingeniería Informática, Universidad de Málaga, España.
+    \item Torres-Vásquez, M., Hernández-Torruco, J., Hernández-Ocaña, B., \& Chávez-Bosquez, O. (2019). Balanceo de datos del Síndrome de Guillain-Barré utilizando SMOTE para la clasificación de subtipos. \textit{Research in Computing Science}, 148(7), 113-125.
+    \item Wielandt, P., \& Vatter, M. (2020). \textit{Análisis de la Ley N° 20.920 que establece marco para la gestión de residuos, la responsabilidad extendida del productor y fomento al reciclaje: Deficiencias regulatorias y desafíos en su implementación} (Memoria de Licenciatura). Facultad de Derecho, Universidad de Chile, Santiago, Chile.
+\end{enumerate}
+
+\end{document}
